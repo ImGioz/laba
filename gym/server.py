@@ -20,7 +20,6 @@ app = Flask(__name__, static_folder="static")
 
 
 class ListHandler(logging.Handler):
-    """Збирає повідомлення логів у список, щоб повернути їх клієнту."""
 
     def __init__(self):
         super().__init__()
@@ -33,7 +32,6 @@ class ListHandler(logging.Handler):
 
 
 def process(data: dict) -> dict:
-    """Обробляє дані з веб-сторінки за логікою програми та повертає результат."""
     ath_d = data["athlete"]
     athlete = Athlete(
         ath_d["name"],
@@ -115,7 +113,6 @@ def index():
 
 @app.get("/api/default")
 def default_data():
-    """Віддає стартові дані з input_data.json для заповнення форми."""
     return jsonify(load_data_from_file("input_data.json"))
 
 
