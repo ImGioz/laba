@@ -2,7 +2,7 @@
 <html lang="uk">
 <head>
 <meta charset="UTF-8">
-<title>Спортзал — клієнт</title>
+<title>Спортзал</title>
 <style>
   body { font-family: system-ui, sans-serif; max-width: 900px; margin: 24px auto; padding: 0 16px; color: #222; }
   h1 { margin-bottom: 4px; }
@@ -68,7 +68,6 @@
 const form = document.getElementById("form");
 const resultEl = document.getElementById("result");
 
-// Заповнюємо форму стартовими даними з сервера (input_data.json)
 async function loadDefaults() {
   const res = await fetch("/api/default");
   const data = await res.json();
@@ -81,7 +80,6 @@ async function loadDefaults() {
   }
 }
 
-// Збираємо дані форми в такий самий JSON, як input_data.json
 function collectData() {
   const data = {};
   for (const el of form.elements) {
