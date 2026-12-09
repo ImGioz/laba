@@ -1,0 +1,153 @@
+<!DOCTYPE html>
+<html lang="uk">
+<head>
+<meta charset="UTF-8">
+<title>Спортзал — клієнт</title>
+<style>
+  body { font-family: system-ui, sans-serif; max-width: 900px; margin: 24px auto; padding: 0 16px; color: #222; }
+  h1 { margin-bottom: 4px; }
+  fieldset { border: 1px solid #ccc; border-radius: 8px; margin: 12px 0; padding: 10px 14px; }
+  legend { font-weight: 600; }
+  label { display: inline-block; margin: 4px 12px 4px 0; }
+  input { width: 120px; padding: 4px; }
+  textarea { width: 100%; height: 90px; font-family: monospace; }
+  button { padding: 8px 20px; font-size: 16px; cursor: pointer; }
+  .error { color: #b00020; font-weight: 600; }
+  .card { background: #f5f7fa; border-radius: 8px; padding: 10px 14px; margin: 8px 0; }
+  .ok { color: #1a7f37; } .bad { color: #b00020; }
+  pre { background: #111; color: #ddd; padding: 10px; border-radius: 8px; overflow-x: auto; font-size: 13px; }
+</style>
+</head>
+<body>
+<h1>Спортзал</h1>
+<p>Заповни дані й натисни «Розрахувати». JS надішле запит на сервер, сервер обробить його і поверне результат.</p>
+
+<form id="form">
+  <fieldset><legend>Спортсмен</legend>
+    <label>Ім'я <input name="athlete.name"></label>
+    <label>Вік <input name="athlete.age" type="number"></label>
+    <label>Паспорт <input name="athlete.passport"></label>
+    <label>Вага, кг <input name="athlete.weight" type="number" step="0.1"></label>
+    <label>Зріст, см <input name="athlete.height" type="number" step="0.1"></label>
+    <label>Набір ваги, кг <input name="athlete.gain_kg" type="number" step="0.1"></label>
+  </fieldset>
+
+  <fieldset><legend>Тренування (JSON: вправа → [[вага, повтори], ...])</legend>
+    <textarea name="workout.exercises"></textarea>
+  </fieldset>
+
+  <fieldset><legend>Абонемент</legend>
+    <label>Днів <input name="subscription.days" type="number"></label>
+    <label>Ціна, грн <input name="subscription.price" type="number" step="0.01"></label>
+    <label>Знижка, % <input name="subscription.discount" type="number" step="0.1"></label>
+    <label>Візитів <input name="subscription.visits_to_make" type="number"></label>
+  </fieldset>
+
+  <fieldset><legend>Тренажер</legend>
+    <label>Назва <input name="equipment.title"></label>
+    <label>Макс. вага <input name="equipment.max_weight" type="number" step="0.1"></label>
+    <label>Перевірити вагу 1 <input name="equipment.check_weight_1" type="number" step="0.1"></label>
+    <label>Перевірити вагу 2 <input name="equipment.check_weight_2" type="number" step="0.1"></label>
+  </fieldset>
+
+  <fieldset><legend>Тренер</legend>
+    <label>Ім'я <input name="trainer.name"></label>
+    <label>Вік <input name="trainer.age" type="number"></label>
+    <label>Паспорт <input name="trainer.passport"></label>
+    <label>Спеціалізація <input name="trainer.specialty"></label>
+    <label>Зарплата <input name="trainer.salary" type="number" step="0.01"></label>
+    <label>Другий клієнт <input name="trainer.second_client"></label>
+  </fieldset>
+
+  <button type="submit">Розрахувати</button>
+</form>
+
+<div id="result"></div>
+
+<script>
+const form = document.getElementById("form");
+const resultEl = document.getElementById("result");
+
+// Заповнюємо форму стартовими даними з сервера (input_data.json)
+async function loadDefaults() {
+  const res = await fetch("/api/default");
+  const data = await res.json();
+  for (const el of form.elements) {
+    if (!el.name) continue;
+    const [section, key] = el.name.split(".");
+    const value = data[section]?.[key];
+    if (value === undefined) continue;
+    el.value = typeof value === "object" ? JSON.stringify(value, null, 1) : value;
+  }
+}
+
+// Збираємо дані форми в такий самий JSON, як input_data.json
+function collectData() {
+  const data = {};
+  for (const el of form.elements) {
+    if (!el.name) continue;
+    const [section, key] = el.name.split(".");
+    data[section] ??= {};
+    if (key === "exercises") data[section][key] = JSON.parse(el.value);
+    else data[section][key] = el.type === "number" ? Number(el.value) : el.value;
+  }
+  return data;
+}
+
+function escapeHtml(s) {
+  return String(s).replace(/[&<>"]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
+}
+
+function render(r) {
+  const volumes = Object.entries(r.workout.volumes)
+    .map(([name, v]) => `<li>${escapeHtml(name)}: ${v.toFixed(0)} кг</li>`).join("");
+  const checks = r.equipment.checks
+    .map(c => `<li class="${c.ok ? "ok" : "bad"}">${c.weight} кг — ${c.ok ? "підходить" : "забагато"}</li>`).join("");
+  const log = r.log.map(l => `[${l.level}] ${escapeHtml(l.message)}`).join("\n");
+
+  resultEl.innerHTML = `
+    <h2>Результат з сервера</h2>
+    <div class="card"><b>Спортсмен ${escapeHtml(r.athlete.name)}</b>: ІМТ ${r.athlete.bmi} (${escapeHtml(r.athlete.status)}),
+      нова вага ${r.athlete.new_weight.toFixed(1)} кг</div>
+    <div class="card"><b>Тренування</b><ul>${volumes}</ul>Загальний об'єм: <b>${r.workout.total_volume.toFixed(0)} кг</b></div>
+    <div class="card"><b>Абонемент</b>: візитів ${r.subscription.visits}, залишилось днів ${r.subscription.days_left},
+      ціна візиту зі знижкою <b>${r.subscription.price_per_visit.toFixed(0)} грн</b></div>
+    <div class="card"><b>Тренажер «${escapeHtml(r.equipment.title)}»</b><ul>${checks}</ul></div>
+    <div class="card"><b>Тренер ${escapeHtml(r.trainer.name)}</b>: клієнти — ${r.trainer.clients.map(escapeHtml).join(", ")},
+      зарплата ${r.trainer.salary.toFixed(0)} грн</div>
+    <h3>Лог обробки на сервері</h3>
+    <pre>${log}</pre>`;
+}
+
+form.addEventListener("submit", async (e) => {
+  e.preventDefault();
+  let payload;
+  try {
+    payload = collectData();
+  } catch {
+    resultEl.innerHTML = `<p class="error">Поле «Тренування» містить некоректний JSON</p>`;
+    return;
+  }
+
+  resultEl.textContent = "Надсилаю запит...";
+  try {
+    const res = await fetch("/api/calculate", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(payload),
+    });
+    const data = await res.json();
+    if (!res.ok) {
+      resultEl.innerHTML = `<p class="error">${escapeHtml(data.error)}</p>`;
+      return;
+    }
+    render(data);
+  } catch (err) {
+    resultEl.innerHTML = `<p class="error">Сервер недоступний: ${escapeHtml(err.message)}</p>`;
+  }
+});
+
+loadDefaults();
+</script>
+</body>
+</html>
